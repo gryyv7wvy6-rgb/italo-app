@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { loadVocab, saveVocab, type Vocab } from './lib/vocab'
+import { addPairs, loadVocab, saveVocab, type Vocab } from './lib/vocab'
+import { TOP100 } from './lib/top100'
 import { WordList } from './views/WordList'
 import { Flashcards } from './views/Flashcards'
 
 type Tab = 'words' | 'learn'
 
 export default function App() {
-  const [vocab, setVocab] = useState<Vocab[]>(loadVocab)
+  const [vocab, setVocab] = useState<Vocab[]>(() => loadVocab() ?? addPairs([], TOP100).list)
   const [tab, setTab] = useState<Tab>('learn')
 
   useEffect(() => saveVocab(vocab), [vocab])

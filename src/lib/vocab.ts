@@ -13,9 +13,12 @@ export type Vocab = {
 
 const KEY = 'italo.vocab.v1'
 
-export function loadVocab(): Vocab[] {
+// Gibt null zurück, wenn die App zum ersten Mal geöffnet wird
+export function loadVocab(): Vocab[] | null {
+  const raw = localStorage.getItem(KEY)
+  if (raw === null) return null
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Vocab[]
+    return JSON.parse(raw) as Vocab[]
   } catch {
     return []
   }
@@ -28,6 +31,19 @@ export function saveVocab(list: Vocab[]) {
 export function newVocab(italian: string, german: string): Vocab {
   const now = Date.now()
   return { id: crypto.randomUUID(), italian: italian.trim(), german: german.trim(), createdAt: now, box: 0, dueAt: now }
+}
+
+// Fügt neue Paare hinzu; Wörter, die schon in der Liste stehen, werden übersprungen
+export function addPairs(list: Vocab[], pairs: [string, string][]): { list: Vocab[]; added: number } {
+  const known = new Set(list.map((v) => v.italian.toLowerCase()))
+  const fresh: Vocab[] = []
+  for (const [it, de] of pairs) {
+    const k = it.trim().toLowerCase()
+    if (!k || known.has(k)) continue
+    known.add(k)
+    fresh.push(newVocab(it, de))
+  }
+  return { list: [...list, ...fresh], added: fresh.length }
 }
 
 // Wartezeit pro Fach in Tagen: Fach 0 sofort, dann 1, 2, 4, 8, 16 Tage
