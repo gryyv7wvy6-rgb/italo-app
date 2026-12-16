@@ -5,10 +5,14 @@ import { VitePWA } from 'vite-plugin-pwa'
 // Relative Pfade: die App funktioniert unter jeder Adresse (z. B. auf Hostinger)
 export default defineConfig({
   base: './',
+  // Beim Entwickeln: Anfragen an /api an den lokalen Server weiterleiten
+  server: { proxy: { '/api': 'http://localhost:3000' } },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Daten immer frisch vom Server holen, nie aus dem Offline-Speicher
+      workbox: { navigateFallbackDenylist: [/^\/api/] },
       manifest: {
         name: 'Italo – Vokabeltrainer',
         short_name: 'Italo',

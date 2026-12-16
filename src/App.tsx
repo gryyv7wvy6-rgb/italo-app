@@ -1,25 +1,140 @@
-import { useEffect, useState } from 'react'
-import { addPairs, loadVocab, saveVocab, type Vocab } from './lib/vocab'
-import { TOP100 } from './lib/top100'
+import { useCallback, useEffect, useState } from 'react'
+import { forgetLocalVocab, takeLocalVocab, type Vocab } from './lib/vocab'
+import { loadSettings, record, saveSettings, type Progress, type Settings, type User } from './lib/users'
+import { api } from './lib/api'
 import { WordList } from './views/WordList'
 import { Flashcards } from './views/Flashcards'
+import { UserMenu } from './views/UserMenu'
+import { FlagDE, FlagIT } from './views/Flags'
 
 type Tab = 'words' | 'learn'
 
 export default function App() {
-  const [vocab, setVocab] = useState<Vocab[]>(() => loadVocab() ?? addPairs([], TOP100).list)
+  const [vocab, setVocab] = useState<Vocab[] | null>(null)
+  const [users, setUsers] = useState<User[]>([])
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [progress, setProgress] = useState<Progress>({})
   const [tab, setTab] = useState<Tab>('learn')
+  const [error, setError] = useState('')
 
-  useEffect(() => saveVocab(vocab), [vocab])
+  const reload = useCallback(async () => {
+    const data = await api.data()
+    setVocab(data.vocab)
+    setUsers(data.users)
+    return data
+  }, [])
+
+  // Beim Start: Daten vom Server holen (und alte Vokabeln von diesem Gerät einmalig hochladen)
+  useEffect(() => {
+    ;(async () => {
+      try {
+        const local = takeLocalVocab()
+        if (local.length) {
+          await api.addVocab(local)
+          forgetLocalVocab()
+        }
+        const data = await reload()
+        const saved = loadSettings()
+        const userId = data.users.some((u) => u.id === saved.userId) ? saved.userId! : data.users[0]?.id
+        if (userId) setProgress(await api.progress(userId))
+        setSettings({ userId, direction: saved.direction ?? 'it-de', mode: saved.mode ?? 'all' })
+      } catch {
+        setError('Keine Verbindung zum Server. Bitte Internet prüfen und die App neu öffnen.')
+      }
+    })()
+  }, [reload])
+
+  useEffect(() => {
+    if (settings) saveSettings(settings)
+  }, [settings])
+
+  const fail = () => setError('Das hat nicht geklappt. Bitte Internet prüfen und nochmal versuchen.')
+
+  if (error) return <div className="app"><p className="empty">⚠️ {error}</p></div>
+  if (!vocab || !settings) return <div className="app"><p className="empty">Lade…</p></div>
+
+  const { userId, direction, mode } = settings
+  const update = (s: Partial<Settings>) => setSettings((old) => ({ ...old!, ...s }))
+
+  async function selectUser(id: string) {
+    try {
+      const p = await api.progress(id)
+      setProgress(p)
+      update({ userId: id })
+    } catch {
+      fail()
+    }
+  }
+
+  async function addUser(name: string) {
+    try {
+      const u = await api.addUser(name)
+      setUsers((list) => [...list, u])
+      await selectUser(u.id)
+    } catch {
+      fail()
+    }
+  }
+
+  function onResult(vocabId: string, known: boolean) {
+    setProgress((p) => record(p, direction, vocabId, known))
+    api.record(userId, direction, vocabId, known).catch(fail)
+  }
+
+  async function addPairs(pairs: [string, string][]) {
+    const { added } = await api.addVocab(pairs)
+    await reload()
+    return added
+  }
+
+  async function addTop100() {
+    const { added } = await api.addTop100()
+    await reload()
+    return added
+  }
+
+  function removeVocab(id: string) {
+    setVocab((list) => list!.filter((v) => v.id !== id))
+    api.deleteVocab(id).catch(fail)
+  }
 
   return (
     <div className="app">
       <header>
         <h1>Italo</h1>
+        <button
+          className="direction"
+          onClick={() => update({ direction: direction === 'it-de' ? 'de-it' : 'it-de' })}
+          aria-label="Lernrichtung wechseln"
+        >
+          {direction === 'it-de' ? <FlagIT /> : <FlagDE />}
+          <span className="arrow">→</span>
+          {direction === 'it-de' ? <FlagDE /> : <FlagIT />}
+        </button>
+        <UserMenu users={users} userId={userId} onSelect={selectUser} onAdd={addUser} />
       </header>
       <main>
-        {tab === 'words' && <WordList vocab={vocab} onChange={setVocab} />}
-        {tab === 'learn' && <Flashcards key={vocab.length} vocab={vocab} onChange={setVocab} />}
+        {tab === 'words' && (
+          <WordList
+            vocab={vocab}
+            progress={progress}
+            direction={direction}
+            onAdd={addPairs}
+            onAddTop100={addTop100}
+            onRemove={removeVocab}
+          />
+        )}
+        {tab === 'learn' && (
+          <Flashcards
+            key={`${userId}|${direction}|${mode}|${vocab.length}`}
+            vocab={vocab}
+            progress={progress}
+            direction={direction}
+            mode={mode}
+            onModeChange={(m) => update({ mode: m })}
+            onResult={onResult}
+          />
+        )}
       </main>
       <nav>
         <button className={tab === 'learn' ? 'active' : ''} onClick={() => setTab('learn')}>🧠 Lernen</button>

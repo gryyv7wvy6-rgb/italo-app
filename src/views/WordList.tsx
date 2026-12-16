@@ -1,61 +1,78 @@
 import { useRef, useState } from 'react'
-import { addPairs, newVocab, type Vocab } from '../lib/vocab'
+import type { Vocab } from '../lib/vocab'
 import { readFile } from '../lib/importList'
-import { TOP100 } from '../lib/top100'
+import { resultFor, type Direction, type Progress } from '../lib/users'
 
-type Props = { vocab: Vocab[]; onChange: (list: Vocab[]) => void }
+type Props = {
+  vocab: Vocab[]
+  progress: Progress
+  direction: Direction
+  onAdd: (pairs: [string, string][]) => Promise<number>
+  onAddTop100: () => Promise<number>
+  onRemove: (id: string) => void
+}
 
-export function WordList({ vocab, onChange }: Props) {
+export function WordList({ vocab, progress, direction, onAdd, onAddTop100, onRemove }: Props) {
   const [italian, setItalian] = useState('')
   const [german, setGerman] = useState('')
   const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+
+  async function run(task: () => Promise<string>) {
+    setBusy(true)
+    try {
+      setNotice(await task())
+    } catch {
+      setNotice('Das hat nicht geklappt. Bitte Internet prüfen und nochmal versuchen.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function add(e: React.FormEvent) {
     e.preventDefault()
     if (!italian.trim() || !german.trim()) return
-    onChange([newVocab(italian, german), ...vocab])
-    setItalian('')
-    setGerman('')
+    run(async () => {
+      const added = await onAdd([[italian, german]])
+      setItalian('')
+      setGerman('')
+      return added ? `„${italian.trim()}“ hinzugefügt.` : `„${italian.trim()}“ ist schon in der Liste.`
+    })
   }
 
-  function remove(id: string) {
-    onChange(vocab.filter((v) => v.id !== id))
-  }
-
-  function importPairs(pairs: [string, string][], source: string) {
-    const { list, added } = addPairs(vocab, pairs)
-    onChange(list)
-    const skipped = pairs.length - added
-    setNotice(
-      pairs.length === 0
-        ? `In ${source} wurden keine Vokabeln gefunden.`
-        : `${added} Vokabeln aus ${source} hinzugefügt` + (skipped ? ` (${skipped} waren schon da).` : '.'),
-    )
-  }
+  const summary = (added: number, total: number, source: string) =>
+    total === 0
+      ? `In ${source} wurden keine Vokabeln gefunden.`
+      : `${added} Vokabeln aus ${source} hinzugefügt` + (total > added ? ` (${total - added} waren schon da).` : '.')
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
+    let pairs: [string, string][]
     try {
-      importPairs(await readFile(file), `„${file.name}“`)
+      pairs = await readFile(file)
     } catch {
       setNotice(`„${file.name}“ konnte nicht gelesen werden. Bitte eine Text-, CSV- oder Excel-Datei wählen.`)
+      return
     }
+    run(async () => summary(pairs.length ? await onAdd(pairs) : 0, pairs.length, `„${file.name}“`))
   }
+
+  const remove = onRemove
 
   return (
     <section>
       <form className="add" onSubmit={add}>
         <input placeholder="Italienisch" value={italian} onChange={(e) => setItalian(e.target.value)} />
         <input placeholder="Deutsch" value={german} onChange={(e) => setGerman(e.target.value)} />
-        <button type="submit">Hinzufügen</button>
+        <button type="submit" disabled={busy}>Hinzufügen</button>
       </form>
 
       <div className="imports">
-        <button onClick={() => fileInput.current?.click()}>📄 Liste hochladen</button>
-        <button onClick={() => importPairs(TOP100, 'den Top 100')}>⭐ Top 100</button>
+        <button disabled={busy} onClick={() => fileInput.current?.click()}>📄 Liste hochladen</button>
+        <button disabled={busy} onClick={() => run(async () => summary(await onAddTop100(), 100, 'den Top 100'))}>⭐ Top 100</button>
         <button disabled title="Kommt bald">📷 Foto (bald)</button>
         <input
           ref={fileInput}
@@ -81,13 +98,17 @@ export function WordList({ vocab, onChange }: Props) {
         <p className="empty">Noch keine Vokabeln. Leg oben die erste an!</p>
       ) : (
         <ul className="list">
-          {vocab.map((v) => (
+          {vocab.map((v) => {
+            const r = resultFor(progress, direction, v.id)
+            return (
             <li key={v.id}>
+              <span className={`mark ${r?.last ?? ''}`} title={r ? `${r.right}× gewusst, ${r.wrong}× nicht gewusst` : 'Noch nicht gelernt'} />
               <span className="it">{v.italian}</span>
               <span className="de">{v.german}</span>
               <button className="del" aria-label="Löschen" onClick={() => remove(v.id)}>✕</button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </section>

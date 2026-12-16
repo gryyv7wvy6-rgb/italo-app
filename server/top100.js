@@ -1,5 +1,5 @@
 // Die 100 häufigsten italienischen Wörter (Grundwortschatz) mit deutscher Übersetzung
-export const TOP100: [string, string][] = [
+export const TOP100 = [
   ['essere', 'sein'],
   ['avere', 'haben'],
   ['fare', 'machen, tun'],

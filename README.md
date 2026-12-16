@@ -4,20 +4,26 @@ Eine Web-App zum Lernen eigener Italienisch-Vokabeln. Läuft im Browser und läs
 auf den Startbildschirm legen („Zum Home-Bildschirm hinzufügen“), dann verhält sie sich wie eine normale App.
 
 ## Was schon geht
-- Vokabeln (Italienisch / Deutsch) von Hand anlegen und löschen
-- Karteikarten-Modus mit Lernkartei: gewusste Wörter kommen erst nach 1, 2, 4, 8, 16 Tagen wieder
-- Die Vokabeln werden auf dem Gerät gespeichert (kein Konto nötig)
+- Vokabeln (Italienisch / Deutsch) von Hand anlegen, löschen oder als Liste hochladen (Text, CSV, Excel)
+- Die 100 häufigsten Wörter sind von Anfang an drin
+- Karteikarten in beide Richtungen (IT → DE und DE → IT, Umschalter oben per Fahne)
+- Mehrere Benutzer (Heiko, Alice, weitere hinzufügbar), Lernergebnisse pro Benutzer
+- Lernen: alle Vokabeln zufällig oder nur die nicht gewussten
+- Alles wird auf dem Server gespeichert, damit jeder auf seinem eigenen Handy lernen kann
 
 ## Geplant
 - 📷 Vokabeln per Foto der eigenen Notizen einlesen (Texterkennung per KI)
-- Weitere Lernformen: Multiple Choice, Eintippen, Abfrage in beide Richtungen
+- Weitere Lernformen: Multiple Choice, Eintippen
 - Lernstatistik
 
 ## Technik (für Entwickler)
-React + TypeScript + Vite, als PWA (vite-plugin-pwa). Veröffentlichung auf Hostinger (Inhalt von `dist/` nach `npm run build`).
+Frontend: React + TypeScript + Vite als PWA (vite-plugin-pwa).
+Server: Express (`server/index.js`) liefert `dist/` aus und speichert Daten in MySQL
+(Zugangsdaten aus `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
+Läuft auf Hostinger als Node.js-App und wird bei jedem Push automatisch neu gebaut.
 
 ```bash
 npm install
-npm run dev     # lokal starten
-npm run build   # fertige Version bauen
+npm run build && npm start   # Server auf Port 3000 (braucht MySQL)
+npm run dev                  # Frontend mit Hot-Reload, leitet /api an Port 3000 weiter
 ```
