@@ -267,8 +267,20 @@ app.use('/api', (err, _req, res, _next) => {
 
 // Die fertig gebaute App ausliefern
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')
-app.use(express.static(dist))
-app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')))
+// index.html und der Service Worker dürfen nie aus dem Zwischenspeicher kommen,
+// sonst bleiben Handys (vor allem iPhones) auf einer alten Version hängen
+const noCache = /(index\.html|sw\.js|registerSW\.js|manifest\.webmanifest)$/
+app.use(
+  express.static(dist, {
+    setHeaders: (res, file) => {
+      if (noCache.test(file)) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+    },
+  }),
+)
+app.get(/^(?!\/api).*/, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+  res.sendFile(path.join(dist, 'index.html'))
+})
 
 const port = Number(process.env.PORT || 3000)
 setup()

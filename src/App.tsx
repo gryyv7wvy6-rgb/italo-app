@@ -11,6 +11,29 @@ import { FlagDE, FlagIT } from './views/Flags'
 
 type Tab = 'words' | 'learn' | 'verbs'
 
+// Notfall-Knopf: alte gespeicherte App-Versionen löschen und frisch laden
+async function hardReload() {
+  try {
+    const regs = (await navigator.serviceWorker?.getRegistrations()) ?? []
+    await Promise.all(regs.map((r) => r.unregister()))
+    const keys = (await window.caches?.keys()) ?? []
+    await Promise.all(keys.map((k) => caches.delete(k)))
+  } finally {
+    location.reload()
+  }
+}
+
+function Problem({ text }: { text: string }) {
+  return (
+    <div className="app">
+      <div className="empty">
+        <p>⚠️ {text}</p>
+        <button className="reload" onClick={hardReload}>🔄 App neu laden</button>
+      </div>
+    </div>
+  )
+}
+
 function MainApp() {
   const [vocab, setVocab] = useState<Vocab[] | null>(null)
   const [users, setUsers] = useState<User[]>([])
@@ -56,7 +79,7 @@ function MainApp() {
 
   const fail = () => setError('Das hat nicht geklappt. Bitte Internet prüfen und nochmal versuchen.')
 
-  if (error) return <div className="app"><p className="empty">⚠️ {error}</p></div>
+  if (error) return <Problem text={error} />
   if (!vocab || !settings) return <div className="app"><p className="empty">Lade…</p></div>
 
   const { userId, direction, mode } = settings
@@ -176,8 +199,7 @@ export default function App() {
   }, [lock])
 
   if (lock === 'open') return <MainApp />
-  if (lock === 'offline')
-    return <div className="app"><p className="empty">⚠️ Keine Verbindung zum Server. Bitte Internet prüfen und die App neu öffnen.</p></div>
+  if (lock === 'offline') return <Problem text="Keine Verbindung zum Server. Bitte Internet prüfen und die App neu laden." />
   if (lock === 'checking') return <div className="app"><p className="empty">Lade…</p></div>
   return <PinScreen firstTime={lock === 'setup'} onUnlock={() => setLock('open')} />
 }
