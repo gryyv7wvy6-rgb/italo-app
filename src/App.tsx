@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { forgetLocalVocab, takeLocalVocab, type Vocab } from './lib/vocab'
 import { loadSettings, record, saveSettings, type Progress, type Settings, type User } from './lib/users'
-import { api, getPin, setLockedHandler } from './lib/api'
+import { api, getPin, setLockedHandler, type Stats } from './lib/api'
 import { PinScreen } from './views/PinScreen'
 import { WordList } from './views/WordList'
 import { Flashcards } from './views/Flashcards'
@@ -16,6 +16,7 @@ function MainApp() {
   const [users, setUsers] = useState<User[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
   const [progress, setProgress] = useState<Progress>({})
+  const [stats, setStats] = useState<Stats | null>(null)
   const [tab, setTab] = useState<Tab>('learn')
   const [error, setError] = useState('')
 
@@ -38,7 +39,10 @@ function MainApp() {
         const data = await reload()
         const saved = loadSettings()
         const userId = data.users.some((u) => u.id === saved.userId) ? saved.userId! : data.users[0]?.id
-        if (userId) setProgress(await api.progress(userId))
+        if (userId) {
+          setProgress(await api.progress(userId))
+          setStats(await api.stats(userId))
+        }
         setSettings({ userId, direction: saved.direction ?? 'it-de', mode: saved.mode ?? 'all' })
       } catch {
         setError('Keine Verbindung zum Server. Bitte Internet prüfen und die App neu öffnen.')
@@ -60,8 +64,9 @@ function MainApp() {
 
   async function selectUser(id: string) {
     try {
-      const p = await api.progress(id)
+      const [p, st] = await Promise.all([api.progress(id), api.stats(id)])
       setProgress(p)
+      setStats(st)
       update({ userId: id })
     } catch {
       fail()
@@ -80,6 +85,9 @@ function MainApp() {
 
   function onResult(vocabId: string, known: boolean) {
     setProgress((p) => record(p, direction, vocabId, known))
+    // Zähler sofort hochzählen, ohne auf den Server zu warten
+    const add = (c: { count: number; right: number }) => ({ count: c.count + 1, right: c.right + (known ? 1 : 0) })
+    setStats((s) => s && { week: add(s.week), month: add(s.month), year: add(s.year), total: add(s.total) })
     api.record(userId, direction, vocabId, known).catch(fail)
   }
 
@@ -131,6 +139,7 @@ function MainApp() {
             key={`${userId}|${direction}|${mode}|${vocab.length}`}
             vocab={vocab}
             progress={progress}
+            counts={stats}
             direction={direction}
             mode={mode}
             onModeChange={(m) => update({ mode: m })}

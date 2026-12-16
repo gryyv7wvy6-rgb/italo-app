@@ -101,6 +101,8 @@ nav button { padding: 10px 4px; white-space: nowrap; font-size: 0.95rem; }
 .conj summary { cursor: pointer; font-weight: 600; }
 .conj summary .hint { font-weight: normal; font-size: 0.8rem; }
 .conj .forms { margin-top: 6px; }
-.counter { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
-.counter .count { font-size: 1.8rem; font-weight: 700; color: var(--green); }
-.counter .hint { font-size: 0.85rem; }
+.counter { display: grid; grid-template-columns: repeat(4, 1fr); background: #fff; border-radius: 12px; padding: 10px 6px 6px; margin-bottom: 10px; text-align: center; }
+.counter > div { display: flex; flex-direction: column; }
+.counter .count { font-size: 1.4rem; font-weight: 700; color: var(--green); }
+.counter .hint { font-size: 0.8rem; }
+.counter p { grid-column: 1 / -1; margin: 4px 0 0; }

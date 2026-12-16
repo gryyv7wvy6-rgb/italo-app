@@ -36,6 +36,22 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   return res.json() as Promise<T>
 }
 
+export type Count = { count: number; right: number }
+export type Stats = { week: Count; month: Count; year: Count; total: Count }
+
+// Beginn der aktuellen Woche (Montag), des Monats und des Jahres in der Zeitzone des Handys
+function periodStarts() {
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const week = new Date(today)
+  week.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+  return {
+    week: week.getTime(),
+    month: new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
+    year: new Date(now.getFullYear(), 0, 1).getTime(),
+  }
+}
+
 export const api = {
   pinStatus: () => call<{ set: boolean }>('GET', 'pin/status'),
   pinSetup: (pin: string) => call<{ ok: true }>('POST', 'pin/setup', { pin }),
@@ -46,6 +62,10 @@ export const api = {
   deleteVocab: (id: string) => call('DELETE', `vocab/${encodeURIComponent(id)}`),
   addUser: (name: string) => call<User>('POST', 'users', { name }),
   progress: (userId: string) => call<Progress>('GET', `progress/${encodeURIComponent(userId)}`),
+  stats: (userId: string) => {
+    const p = periodStarts()
+    return call<Stats>('GET', `stats/${encodeURIComponent(userId)}?week=${p.week}&month=${p.month}&year=${p.year}`)
+  },
   record: (userId: string, direction: Direction, vocabId: string, known: boolean) =>
     call('POST', `progress/${encodeURIComponent(userId)}`, { direction, vocabId, known }),
 }

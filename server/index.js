@@ -46,6 +46,16 @@ async function setup() {
     PRIMARY KEY (user_id, direction, vocab_id)
   ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`)
 
+  // Jede beantwortete Karte mit Zeitpunkt (für die Zähler Woche/Monat/Jahr)
+  await db.query(`CREATE TABLE IF NOT EXISTS reviews (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id VARCHAR(36) NOT NULL,
+    at BIGINT NOT NULL,
+    known TINYINT NOT NULL,
+    INDEX idx_user_at (user_id, at)
+  ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`)
+  await backfillReviews()
+
   // Beim allerersten Start: Heiko, Alice und die Top 100
   const [[{ n: users }]] = await db.query('SELECT COUNT(*) AS n FROM users')
   if (users === 0) {
@@ -56,6 +66,23 @@ async function setup() {
   }
   const [[{ n: words }]] = await db.query('SELECT COUNT(*) AS n FROM vocab')
   if (words === 0) await addVocab(TOP100)
+}
+
+// Einmalig: Lernergebnisse von vor der Zähler-Einführung übernehmen
+// (mit dem Zeitpunkt der letzten Abfrage der jeweiligen Vokabel)
+async function backfillReviews() {
+  const [[done]] = await db.query("SELECT v FROM settings WHERE k = 'reviews_backfilled'")
+  if (done) return
+  const [rows] = await db.query('SELECT user_id, right_count, wrong_count, at FROM progress')
+  const values = []
+  for (const r of rows) {
+    for (let i = 0; i < r.right_count; i++) values.push([r.user_id, r.at, 1])
+    for (let i = 0; i < r.wrong_count; i++) values.push([r.user_id, r.at, 0])
+  }
+  for (let i = 0; i < values.length; i += 1000) {
+    await db.query('INSERT INTO reviews (user_id, at, known) VALUES ?', [values.slice(i, i + 1000)])
+  }
+  await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('reviews_backfilled', ?)", [String(Date.now())])
 }
 
 const clean = (s) => String(s ?? '').trim().slice(0, 255)
@@ -205,7 +232,30 @@ api.post('/progress/:userId', async (req, res) => {
        wrong_count = wrong_count + VALUES(wrong_count), last = VALUES(last), at = VALUES(at)`,
     [req.params.userId, direction, String(vocabId), k, 1 - k, k ? 'right' : 'wrong', Date.now()],
   )
+  await db.query('INSERT INTO reviews (user_id, at, known) VALUES (?, ?, ?)', [req.params.userId, Date.now(), k])
   res.json({ ok: true })
+})
+
+// Zähler: gelernte Karten seit Wochen-, Monats- und Jahresbeginn sowie insgesamt.
+// Die Zeitgrenzen schickt die App mit, weil sie die Zeitzone des Handys kennt.
+api.get('/stats/:userId', async (req, res) => {
+  const since = (name) => Math.max(0, Number(req.query[name]) || 0)
+  const [[r]] = await db.query(
+    `SELECT
+       SUM(at >= ?) AS week, SUM(at >= ? AND known = 1) AS weekRight,
+       SUM(at >= ?) AS month, SUM(at >= ? AND known = 1) AS monthRight,
+       SUM(at >= ?) AS year, SUM(at >= ? AND known = 1) AS yearRight,
+       COUNT(*) AS total, SUM(known = 1) AS totalRight
+     FROM reviews WHERE user_id = ?`,
+    [since('week'), since('week'), since('month'), since('month'), since('year'), since('year'), req.params.userId],
+  )
+  const n = (x) => Number(x ?? 0)
+  res.json({
+    week: { count: n(r.week), right: n(r.weekRight) },
+    month: { count: n(r.month), right: n(r.monthRight) },
+    year: { count: n(r.year), right: n(r.yearRight) },
+    total: { count: n(r.total), right: n(r.totalRight) },
+  })
 })
 
 app.use('/api', api)

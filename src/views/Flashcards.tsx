@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Vocab } from '../lib/vocab'
+import type { Stats } from '../lib/api'
 import { genderOf } from '../lib/gender'
 import { PERSONS, verbFor } from '../lib/verbs'
 import { resultFor, type Direction, type Mode, type Progress } from '../lib/users'
@@ -7,6 +8,7 @@ import { resultFor, type Direction, type Mode, type Progress } from '../lib/user
 type Props = {
   vocab: Vocab[]
   progress: Progress
+  counts: Stats | null
   direction: Direction
   mode: Mode
   onModeChange: (m: Mode) => void
@@ -22,7 +24,7 @@ function shuffle<T>(a: T[]): T[] {
   return b
 }
 
-export function Flashcards({ vocab, progress, direction, mode, onModeChange, onResult }: Props) {
+export function Flashcards({ vocab, progress, counts, direction, mode, onModeChange, onResult }: Props) {
   const wrongIds = vocab.filter((v) => resultFor(progress, direction, v.id)?.last === 'wrong').map((v) => v.id)
   // Die Reihenfolge wird beim Start einer Runde einmal zufällig festgelegt
   const [queue, setQueue] = useState(() => shuffle(mode === 'wrong' ? wrongIds : vocab.map((v) => v.id)))
@@ -43,21 +45,24 @@ export function Flashcards({ vocab, progress, direction, mode, onModeChange, onR
     setQueue((q) => (known ? q.slice(1) : [...q.slice(1), q[0]]))
   }
 
-  // Zähler: alle bisher gelernten Karten dieses Benutzers (beide Richtungen zusammen)
-  const results = Object.values(progress)
-  const total = results.reduce((n, r) => n + r.right + r.wrong, 0)
-  const totalRight = results.reduce((n, r) => n + r.right, 0)
-
   return (
     <section>
-      <div className="counter">
-        <span className="count">{total.toLocaleString('de-DE')}</span>
-        <span>
-          Vokabeln gelernt
-          <br />
-          <span className="hint">davon {totalRight.toLocaleString('de-DE')} gewusst</span>
-        </span>
-      </div>
+      {counts && (
+        <div className="counter">
+          {([
+            ['Woche', counts.week],
+            ['Monat', counts.month],
+            ['Jahr', counts.year],
+            ['Gesamt', counts.total],
+          ] as const).map(([label, c]) => (
+            <div key={label} title={`davon ${c.right} gewusst`}>
+              <span className="count">{c.count.toLocaleString('de-DE')}</span>
+              <span className="hint">{label}</span>
+            </div>
+          ))}
+          <p className="hint">gelernte Vokabeln</p>
+        </div>
+      )}
       <div className="modes">
         <button className={mode === 'all' ? 'active' : ''} onClick={() => onModeChange('all')}>
           🔀 Alle zufällig
