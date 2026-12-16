@@ -5,10 +5,11 @@ import { api, getPin, setLockedHandler } from './lib/api'
 import { PinScreen } from './views/PinScreen'
 import { WordList } from './views/WordList'
 import { Flashcards } from './views/Flashcards'
+import { Verbs } from './views/Verbs'
 import { UserMenu } from './views/UserMenu'
 import { FlagDE, FlagIT } from './views/Flags'
 
-type Tab = 'words' | 'learn'
+type Tab = 'words' | 'learn' | 'verbs'
 
 function MainApp() {
   const [vocab, setVocab] = useState<Vocab[] | null>(null)
@@ -136,10 +137,12 @@ function MainApp() {
             onResult={onResult}
           />
         )}
+        {tab === 'verbs' && <Verbs />}
       </main>
       <nav>
         <button className={tab === 'learn' ? 'active' : ''} onClick={() => setTab('learn')}>🧠 Lernen</button>
         <button className={tab === 'words' ? 'active' : ''} onClick={() => setTab('words')}>📒 Vokabeln</button>
+        <button className={tab === 'verbs' ? 'active' : ''} onClick={() => setTab('verbs')}>🔤 Verben</button>
       </nav>
     </div>
   )

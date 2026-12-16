@@ -62,3 +62,36 @@ details.hint pre { background: #fff; padding: 8px; border-radius: 8px; }
 .pin button { background: var(--green); color: #fff; font-weight: 600; }
 .pin .error { color: var(--red); margin: 0; }
 .pin input::placeholder { letter-spacing: normal; font-size: 1rem; }
+
+.rules { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.rules span { color: #555; font-size: 0.9rem; }
+.rules button { background: #fff; border: 1px solid #ddd; padding: 8px 14px; font-weight: 600; }
+.rules button.active { background: #e8f5ee; border-color: var(--green); color: var(--green); }
+.rule { background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 0.95rem; }
+.rule h3 { margin: 0 0 4px; color: var(--green); }
+.rule ul { padding-left: 18px; }
+.rule li { margin-bottom: 6px; }
+.rule table { border-collapse: collapse; width: 100%; font-size: 0.85rem; display: block; overflow-x: auto; }
+.rule th, .rule td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #eee; white-space: nowrap; }
+.person { color: #888; }
+.verblist { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.verblist button { width: 100%; background: #fff; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; }
+.verblist span { color: #666; font-size: 0.85rem; }
+.verbnav { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.verbnav button, .row .nav { background: #fff; border: 1px solid #ddd; color: var(--text); }
+.row { align-items: center; }
+.row .nav:disabled { opacity: 0.4; }
+.verbcard { background: #fff; border-radius: 16px; box-shadow: 0 2px 12px #0001; padding: 16px; }
+.verbhead { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 8px; }
+.tag { font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; background: #e8f5ee; color: var(--green); }
+.tag.irr { background: #fdecee; color: var(--red); }
+.tense { border-top: 1px solid #eee; padding-top: 8px; margin-top: 8px; }
+.tense h4 { margin: 0 0 6px; }
+.tense h4 .hint { font-weight: normal; font-size: 0.8rem; }
+.forms { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 4px 12px; }
+.form { display: flex; gap: 6px; align-items: baseline; }
+.form .person { width: 52px; flex: none; font-size: 0.85rem; }
+.cover { padding: 0 14px; background: #eee; color: #999; border-radius: 6px; }
+.verbhead .big { font-size: 1.8rem; font-weight: 700; }
+.verbhead .answer { font-size: 1.1rem; color: var(--green); }
+nav button { padding: 10px 4px; white-space: nowrap; font-size: 0.95rem; }
