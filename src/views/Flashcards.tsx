@@ -43,8 +43,21 @@ export function Flashcards({ vocab, progress, direction, mode, onModeChange, onR
     setQueue((q) => (known ? q.slice(1) : [...q.slice(1), q[0]]))
   }
 
+  // Zähler: alle bisher gelernten Karten dieses Benutzers (beide Richtungen zusammen)
+  const results = Object.values(progress)
+  const total = results.reduce((n, r) => n + r.right + r.wrong, 0)
+  const totalRight = results.reduce((n, r) => n + r.right, 0)
+
   return (
     <section>
+      <div className="counter">
+        <span className="count">{total.toLocaleString('de-DE')}</span>
+        <span>
+          Vokabeln gelernt
+          <br />
+          <span className="hint">davon {totalRight.toLocaleString('de-DE')} gewusst</span>
+        </span>
+      </div>
       <div className="modes">
         <button className={mode === 'all' ? 'active' : ''} onClick={() => onModeChange('all')}>
           🔀 Alle zufällig
