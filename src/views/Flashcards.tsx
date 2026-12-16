@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Vocab } from '../lib/vocab'
+import { genderOf } from '../lib/gender'
+import { PERSONS, verbFor } from '../lib/verbs'
 import { resultFor, type Direction, type Mode, type Progress } from '../lib/users'
 
 type Props = {
@@ -29,7 +31,9 @@ export function Flashcards({ vocab, progress, direction, mode, onModeChange, onR
   const current = useMemo(() => vocab.find((v) => v.id === queue[0]), [vocab, queue])
 
   const front = current && (direction === 'it-de' ? current.italian : current.german)
-  const back = current && (direction === 'it-de' ? current.german : current.italian)
+  const gender = current && genderOf(current.italian)
+  const back = current && (direction === 'it-de' ? current.german : current.italian) + (gender ? ` (${gender})` : '')
+  const verb = current && verbFor(current.italian, current.german)
 
   function answer(known: boolean) {
     onResult(current!.id, known)
@@ -76,6 +80,29 @@ export function Flashcards({ vocab, progress, direction, mode, onModeChange, onR
             <div className="row">
               <button className="no" onClick={() => answer(false)}>Nicht gewusst</button>
               <button className="yes" onClick={() => answer(true)}>Gewusst</button>
+            </div>
+          )}
+          {flipped && verb && (
+            <div className="conj" key={current.id}>
+              <p className="hint">
+                Zeitformen von <b>{verb.inf}</b>
+                {verb.generated && ' (nach der -are-Regel gebildet)'}
+              </p>
+              {verb.tenses.map((t) => (
+                <details key={t.name}>
+                  <summary>
+                    {t.name} <span className="hint">{t.de}</span>
+                  </summary>
+                  <div className="forms">
+                    {t.forms.map((f, i) => (
+                      <div key={i} className="form">
+                        <span className="person">{PERSONS[i]}</span>
+                        <span>{f}</span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ))}
             </div>
           )}
         </>

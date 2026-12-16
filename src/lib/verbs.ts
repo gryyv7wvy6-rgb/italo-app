@@ -152,3 +152,15 @@ const DEFS_AVERE = ['ho', 'hai', 'ha', 'abbiamo', 'avete', 'hanno']
 const DEFS_ESSERE = ['sono', 'sei', 'è', 'siamo', 'siete', 'sono']
 
 export const VERBS: Verb[] = DEFS.map(build)
+
+// Konjugation zu einer Vokabel finden. Verben aus der Top-50-Liste kommen von dort;
+// andere Verben auf -are werden nach der Regel gebildet (die sind fast immer regelmäßig).
+// German: deutsche Übersetzung, um z. B. „il mare“ (Meer) nicht für ein Verb zu halten.
+export function verbFor(italian: string, german: string): (Verb & { generated: boolean }) | undefined {
+  const word = italian.trim().toLowerCase()
+  const known = VERBS.find((v) => v.inf === word)
+  if (known) return { ...known, generated: false }
+  const looksLikeGermanVerb = /^[a-zäöüß]+(en|ern|eln)\b/.test(german.trim()) && !/^(der|die|das|ein|eine)\s/i.test(german.trim())
+  if (/^[a-z]+are$/.test(word) && looksLikeGermanVerb) return { ...build({ inf: word, de: german }), generated: true }
+  return undefined
+}

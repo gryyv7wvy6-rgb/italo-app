@@ -95,3 +95,9 @@ details.hint pre { background: #fff; padding: 8px; border-radius: 8px; }
 .verbhead .big { font-size: 1.8rem; font-weight: 700; }
 .verbhead .answer { font-size: 1.1rem; color: var(--green); }
 nav button { padding: 10px 4px; white-space: nowrap; font-size: 0.95rem; }
+.conj { background: #fff; border-radius: 12px; padding: 8px 14px; margin-top: 12px; }
+.conj p { margin: 4px 0 8px; }
+.conj details { border-top: 1px solid #eee; padding: 8px 0; }
+.conj summary { cursor: pointer; font-weight: 600; }
+.conj summary .hint { font-weight: normal; font-size: 0.8rem; }
+.conj .forms { margin-top: 6px; }
