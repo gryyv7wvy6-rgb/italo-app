@@ -10,7 +10,7 @@ auf den Startbildschirm legen („Zum Home-Bildschirm hinzufügen“), dann verh
 - Mehrere Benutzer (Heiko, Alice, weitere hinzufügbar), Lernergebnisse pro Benutzer
 - Lernen: alle Vokabeln zufällig oder nur die nicht gewussten; Zähler der gelernten Vokabeln pro Benutzer
 - Auf den Lernkarten: Geschlecht hinter Substantiven (m/f), bei Verben ausklappbare Zeitformen
-- Bereich „Verben“: die 50 häufigsten Verben mit Presente, Passato prossimo, Imperfetto, Futuro und Condizionale, eine Karte pro Verb, Formen zum Üben verdeckbar; klickbare Regeln für -are, -ere, -ire
+- Bereich „Verben“: die 100 häufigsten Verben (auch nur die unregelmäßigen auswählbar) mit Presente, Passato prossimo, Imperfetto, Futuro und Condizionale, eine Karte pro Verb, Formen zum Üben verdeckbar; klickbare Regeln für -are, -ere, -ire
 - PIN-Schutz: beim ersten Öffnen wird eine PIN festgelegt, ohne sie kommt niemand an die Daten
 - Alles wird auf dem Server gespeichert, damit jeder auf seinem eigenen Handy lernen kann
 

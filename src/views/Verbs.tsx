@@ -131,13 +131,37 @@ export function Verbs() {
   const [index, setIndex] = useState<number | null>(null)
   const [hidden, setHidden] = useState(false)
   const [filter, setFilter] = useState('')
+  const [onlyIrregular, setOnlyIrregular] = useState(() => localStorage.getItem('italo.verbs.irregular') === '1')
 
-  const list = VERBS.filter(
+  // Beim Blättern wieder oben auf der neuen Karte anfangen
+  function go(i: number) {
+    setIndex(i)
+    window.scrollTo({ top: 0 })
+  }
+
+  function chooseIrregular(v: boolean) {
+    setOnlyIrregular(v)
+    setIndex(null)
+    localStorage.setItem('italo.verbs.irregular', v ? '1' : '0')
+  }
+
+  // Auswahl (alle oder nur unregelmäßige); geblättert wird innerhalb dieser Auswahl
+  const selection = onlyIrregular ? VERBS.filter((v) => v.irregular) : VERBS
+  const irregularCount = VERBS.filter((v) => v.irregular).length
+  const list = selection.filter(
     (v) => !filter || v.inf.includes(filter.toLowerCase()) || v.de.toLowerCase().includes(filter.toLowerCase()),
   )
 
   return (
     <section>
+      <div className="modes">
+        <button className={!onlyIrregular ? 'active' : ''} onClick={() => chooseIrregular(false)}>
+          Alle Verben ({VERBS.length})
+        </button>
+        <button className={onlyIrregular ? 'active' : ''} onClick={() => chooseIrregular(true)}>
+          Nur unregelmäßige ({irregularCount})
+        </button>
+      </div>
       <div className="rules">
         <span>Regeln:</span>
         {(['are', 'ere', 'ire'] as Group[]).map((g) => (
@@ -154,7 +178,7 @@ export function Verbs() {
           <ul className="verblist">
             {list.map((v) => (
               <li key={v.inf}>
-                <button onClick={() => setIndex(VERBS.indexOf(v))}>
+                <button onClick={() => setIndex(selection.indexOf(v))}>
                   <b>{v.inf}</b> <span>{v.de}</span>
                 </button>
               </li>
@@ -167,11 +191,11 @@ export function Verbs() {
             <button onClick={() => setIndex(null)}>☰ Liste</button>
             <button onClick={() => setHidden(!hidden)}>{hidden ? '👁 Alle zeigen' : '🙈 Formen verdecken'}</button>
           </div>
-          <VerbCard key={`${index}|${hidden}`} verb={VERBS[index]} hidden={hidden} />
+          <VerbCard key={`${selection[index].inf}|${hidden}`} verb={selection[index]} hidden={hidden} />
           <div className="row">
-            <button className="nav" disabled={index === 0} onClick={() => setIndex(index - 1)}>← Zurück</button>
-            <span className="hint">{index + 1} / {VERBS.length}</span>
-            <button className="nav" disabled={index === VERBS.length - 1} onClick={() => setIndex(index + 1)}>Weiter →</button>
+            <button className="nav" disabled={index === 0} onClick={() => go(index - 1)}>← Zurück</button>
+            <span className="hint">{index + 1} / {selection.length}</span>
+            <button className="nav" disabled={index === selection.length - 1} onClick={() => go(index + 1)}>Weiter →</button>
           </div>
         </>
       )}
