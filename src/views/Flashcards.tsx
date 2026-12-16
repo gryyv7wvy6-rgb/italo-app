@@ -32,9 +32,11 @@ export function Flashcards({ vocab, progress, counts, direction, mode, onModeCha
   const [stats, setStats] = useState({ right: 0, wrong: 0 })
   const current = useMemo(() => vocab.find((v) => v.id === queue[0]), [vocab, queue])
 
-  const front = current && (direction === 'it-de' ? current.italian : current.german)
+  // Das Geschlecht steht immer hinter dem italienischen Wort, egal in welcher Richtung
   const gender = current && genderOf(current.italian)
-  const back = current && (direction === 'it-de' ? current.german : current.italian) + (gender ? ` (${gender})` : '')
+  const italian = current && current.italian + (gender ? ` (${gender})` : '')
+  const front = current && (direction === 'it-de' ? italian : current.german)
+  const back = current && (direction === 'it-de' ? current.german : italian)
   const verb = current && verbFor(current.italian, current.german)
 
   function answer(known: boolean) {
