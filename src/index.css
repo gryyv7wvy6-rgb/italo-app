@@ -55,3 +55,10 @@ details.hint pre { background: #fff; padding: 8px; border-radius: 8px; }
 .mark { width: 10px; height: 10px; border-radius: 50%; background: #ddd; flex: none; }
 .mark.right { background: var(--green); }
 .mark.wrong { background: var(--red); }
+
+.pin { display: grid; gap: 12px; padding: 48px 24px; text-align: center; }
+.pin h1 { color: var(--green); margin: 0; font-size: 2.2rem; }
+.pin input { text-align: center; font-size: 1.4rem; letter-spacing: 0.3em; }
+.pin button { background: var(--green); color: #fff; font-weight: 600; }
+.pin .error { color: var(--red); margin: 0; }
+.pin input::placeholder { letter-spacing: normal; font-size: 1rem; }

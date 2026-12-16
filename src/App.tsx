@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { forgetLocalVocab, takeLocalVocab, type Vocab } from './lib/vocab'
 import { loadSettings, record, saveSettings, type Progress, type Settings, type User } from './lib/users'
-import { api } from './lib/api'
+import { api, getPin, setLockedHandler } from './lib/api'
+import { PinScreen } from './views/PinScreen'
 import { WordList } from './views/WordList'
 import { Flashcards } from './views/Flashcards'
 import { UserMenu } from './views/UserMenu'
@@ -9,7 +10,7 @@ import { FlagDE, FlagIT } from './views/Flags'
 
 type Tab = 'words' | 'learn'
 
-export default function App() {
+function MainApp() {
   const [vocab, setVocab] = useState<Vocab[] | null>(null)
   const [users, setUsers] = useState<User[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -142,4 +143,29 @@ export default function App() {
       </nav>
     </div>
   )
+}
+
+type Lock = 'checking' | 'setup' | 'enter' | 'open' | 'offline'
+
+// Zeigt zuerst die PIN-Abfrage, danach die eigentliche App
+export default function App() {
+  const [lock, setLock] = useState<Lock>(() => (getPin() ? 'open' : 'checking'))
+
+  useEffect(() => {
+    setLockedHandler(() => setLock('enter'))
+  }, [])
+
+  useEffect(() => {
+    if (lock !== 'checking') return
+    api
+      .pinStatus()
+      .then((s) => setLock(s.set ? 'enter' : 'setup'))
+      .catch(() => setLock('offline'))
+  }, [lock])
+
+  if (lock === 'open') return <MainApp />
+  if (lock === 'offline')
+    return <div className="app"><p className="empty">⚠️ Keine Verbindung zum Server. Bitte Internet prüfen und die App neu öffnen.</p></div>
+  if (lock === 'checking') return <div className="app"><p className="empty">Lade…</p></div>
+  return <PinScreen firstTime={lock === 'setup'} onUnlock={() => setLock('open')} />
 }

@@ -2,7 +2,7 @@
 // Benutzer und Lernergebnisse in der MySQL-Datenbank auf Hostinger.
 import express from 'express'
 import mysql from 'mysql2/promise'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { TOP100 } from './top100.js'
@@ -30,6 +30,10 @@ async function setup() {
     id VARCHAR(36) PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     created_at BIGINT NOT NULL
+  ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`)
+  await db.query(`CREATE TABLE IF NOT EXISTS settings (
+    k VARCHAR(50) PRIMARY KEY,
+    v TEXT NOT NULL
   ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`)
   await db.query(`CREATE TABLE IF NOT EXISTS progress (
     user_id VARCHAR(36) NOT NULL,
@@ -70,7 +74,83 @@ async function addVocab(pairs) {
 const app = express()
 app.use(express.json({ limit: '2mb' }))
 
+// ---- PIN-Schutz ----
+// Die PIN wird beim allerersten Öffnen der App festgelegt und nur als Hash gespeichert.
+// Jede Datenanfrage muss die PIN im Header „X-App-Pin“ mitschicken.
+
+const PIN_FORMAT = /^\d{4,8}$/
+const sha = (s) => createHash('sha256').update(s).digest('hex')
+const okPins = new Set() // bereits geprüfte PINs (als SHA-256), spart die langsame Prüfung
+
+async function storedPin() {
+  const [rows] = await db.query("SELECT v FROM settings WHERE k = 'pin'")
+  return rows[0] ? JSON.parse(rows[0].v) : null
+}
+
+function hashPin(pin, salt) {
+  return scryptSync(pin, Buffer.from(salt, 'hex'), 32).toString('hex')
+}
+
+async function pinIsCorrect(pin) {
+  if (typeof pin !== 'string' || !PIN_FORMAT.test(pin)) return false
+  if (okPins.has(sha(pin))) return true
+  const stored = await storedPin()
+  if (!stored) return false
+  const ok = timingSafeEqual(Buffer.from(hashPin(pin, stored.salt), 'hex'), Buffer.from(stored.hash, 'hex'))
+  if (ok) okPins.add(sha(pin))
+  return ok
+}
+
+// Schutz gegen Durchprobieren: höchstens 10 falsche Versuche pro 15 Minuten und Adresse
+const failures = new Map()
+const WINDOW = 15 * 60 * 1000
+function tooManyFailures(ip) {
+  const f = failures.get(ip)
+  return f && f.count >= 10 && Date.now() - f.since < WINDOW
+}
+function noteFailure(ip) {
+  const f = failures.get(ip)
+  if (!f || Date.now() - f.since >= WINDOW) failures.set(ip, { count: 1, since: Date.now() })
+  else f.count++
+}
+
+app.set('trust proxy', 1) // Hostinger steht als ein Proxy davor
+
+const pinApi = express.Router()
+
+pinApi.get('/status', async (_req, res) => {
+  res.json({ set: !!(await storedPin()) })
+})
+
+pinApi.post('/setup', async (req, res) => {
+  const pin = String(req.body?.pin ?? '')
+  if (!PIN_FORMAT.test(pin)) return res.status(400).json({ error: 'Die PIN muss aus 4 bis 8 Ziffern bestehen.' })
+  const salt = randomBytes(16).toString('hex')
+  // INSERT IGNORE: eine schon festgelegte PIN kann hier nicht überschrieben werden
+  const [result] = await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('pin', ?)", [
+    JSON.stringify({ salt, hash: hashPin(pin, salt) }),
+  ])
+  if (result.affectedRows === 0) return res.status(409).json({ error: 'Es gibt schon eine PIN.' })
+  res.json({ ok: true })
+})
+
+pinApi.post('/check', async (req, res) => {
+  if (tooManyFailures(req.ip)) return res.status(429).json({ error: 'Zu viele Versuche. Bitte in 15 Minuten nochmal.' })
+  if (await pinIsCorrect(String(req.body?.pin ?? ''))) return res.json({ ok: true })
+  noteFailure(req.ip)
+  res.status(401).json({ error: 'Falsche PIN' })
+})
+
+app.use('/api/pin', pinApi)
+
 const api = express.Router()
+
+api.use(async (req, res, next) => {
+  if (tooManyFailures(req.ip)) return res.status(429).json({ error: 'Zu viele Versuche' })
+  if (await pinIsCorrect(req.get('X-App-Pin'))) return next()
+  noteFailure(req.ip)
+  res.status(401).json({ error: 'PIN fehlt oder ist falsch' })
+})
 
 api.get('/data', async (_req, res) => {
   const [vocab] = await db.query('SELECT id, italian, german, created_at AS createdAt FROM vocab ORDER BY created_at')
@@ -130,6 +210,7 @@ api.post('/progress/:userId', async (req, res) => {
 
 app.use('/api', api)
 app.use('/api', (err, _req, res, _next) => {
+  // gilt auch für Fehler im PIN-Teil
   console.error(err)
   res.status(500).json({ error: 'Serverfehler' })
 })
