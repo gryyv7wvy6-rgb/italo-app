@@ -14,8 +14,7 @@ auf den Startbildschirm legen („Zum Home-Bildschirm hinzufügen“), dann verh
 - Lernstatistik
 
 ## Technik (für Entwickler)
-React + TypeScript + Vite, als PWA (vite-plugin-pwa). Veröffentlichung über GitHub Pages
-(`.github/workflows/deploy.yml`).
+React + TypeScript + Vite, als PWA (vite-plugin-pwa). Veröffentlichung auf Hostinger (Inhalt von `dist/` nach `npm run build`).
 
 ```bash
 npm install

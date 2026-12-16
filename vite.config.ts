@@ -2,9 +2,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// Die App läuft später unter https://<user>.github.io/italo-app/
+// Relative Pfade: die App funktioniert unter jeder Adresse (z. B. auf Hostinger)
 export default defineConfig({
-  base: '/italo-app/',
+  base: './',
   plugins: [
     react(),
     VitePWA({
