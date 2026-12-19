@@ -2,6 +2,10 @@
 import type { Vocab } from './vocab'
 import type { Direction, Progress, User } from './users'
 
+// Adresse des Servers. Normalerweise derselbe Ort wie die App; für nidodeigufi.com/italiano
+// wird beim Bauen VITE_API_BASE auf die Adresse des Node-Servers gesetzt.
+const API_BASE: string = import.meta.env.VITE_API_BASE ?? './api/'
+
 const PIN_KEY = 'italo.pin'
 export const getPin = () => localStorage.getItem(PIN_KEY)
 export const setPin = (pin: string) => localStorage.setItem(PIN_KEY, pin)
@@ -24,7 +28,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   if (body) headers['Content-Type'] = 'application/json'
   const pin = getPin()
   if (pin) headers['X-App-Pin'] = pin
-  const res = await fetch(`./api/${url}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  const res = await fetch(`${API_BASE}${url}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
   if (!res.ok) {
     const msg = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Fehler ${res.status}`
     if (res.status === 401 && !url.startsWith('pin/')) {

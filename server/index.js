@@ -101,6 +101,21 @@ async function addVocab(pairs) {
 const app = express()
 app.use(express.json({ limit: '2mb' }))
 
+// Die App unter nidodeigufi.com/italiano ruft diesen Server von einer anderen Adresse aus auf
+const ALLOWED_ORIGINS = new Set(['https://nidodeigufi.com', 'https://www.nidodeigufi.com'])
+app.use('/api', (req, res, next) => {
+  const origin = req.get('Origin')
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Vary', 'Origin')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-App-Pin')
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
+    res.setHeader('Access-Control-Max-Age', '86400')
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204)
+  next()
+})
+
 // ---- PIN-Schutz ----
 // Die PIN wird beim allerersten Öffnen der App festgelegt und nur als Hash gespeichert.
 // Jede Datenanfrage muss die PIN im Header „X-App-Pin“ mitschicken.

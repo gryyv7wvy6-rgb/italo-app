@@ -25,6 +25,11 @@ Server: Express (`server/index.js`) liefert `dist/` aus und speichert Daten in M
 (Zugangsdaten aus `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`).
 Läuft auf Hostinger als Node.js-App und wird bei jedem Push automatisch neu gebaut.
 
+Zusätzlich ist die App unter https://nidodeigufi.com/italiano erreichbar: Die GitHub Action
+`wp-italiano.yml` baut sie mit `npm run build:wp` (API zeigt auf den Node-Server) und legt das
+Ergebnis in den Branch `wp-italiano`; Hostinger holt diesen Branch per Git in den Ordner
+`public_html/italiano` der WordPress-Seite. Die WordPress-Seite selbst wird dabei nicht verändert.
+
 ```bash
 npm install
 npm run build && npm start   # Server auf Port 3000 (braucht MySQL)

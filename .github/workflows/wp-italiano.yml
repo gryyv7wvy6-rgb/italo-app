@@ -1,0 +1,36 @@
+name: Version für nidodeigufi.com/italiano bauen
+
+# Baut die App für den Ordner /italiano der WordPress-Seite und legt das Ergebnis
+# in den Branch „wp-italiano“. Hostinger holt sich diesen Branch in den Ordner.
+on:
+  push:
+    branches: [main, grundgeruest]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wp-italiano
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:wp
+      - name: Ergebnis in den Branch wp-italiano legen
+        run: |
+          cd dist-wp
+          git init -q -b wp-italiano
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build von ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" wp-italiano
