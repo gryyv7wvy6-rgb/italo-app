@@ -5,6 +5,8 @@ import mysql from 'mysql2/promise'
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import os from 'node:os'
+import fs from 'node:fs'
 import { TOP100 } from './top100.js'
 
 const db = mysql.createPool({
@@ -56,6 +58,9 @@ async function setup() {
   ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`)
   await backfillReviews()
 
+  // Umzug: Daten einmalig vom alten Server übernehmen (siehe migrate* unten)
+  await importFromOldServer()
+
   // Beim allerersten Start: Heiko, Alice und die Top 100
   const [[{ n: users }]] = await db.query('SELECT COUNT(*) AS n FROM users')
   if (users === 0) {
@@ -83,6 +88,48 @@ async function backfillReviews() {
     await db.query('INSERT INTO reviews (user_id, at, known) VALUES ?', [values.slice(i, i + 1000)])
   }
   await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('reviews_backfilled', ?)", [String(Date.now())])
+}
+
+// ---- Umzug auf einen neuen Server ----
+// Beide Server laufen im selben Hostinger-Konto und teilen sich den Home-Ordner.
+// ~/.italo-migration-token: geheimes Token, mit dem der alte Server seine Daten herausgibt.
+// ~/.italo-migration: „<Datenbankname des neuen Servers> <Adresse des alten Servers>“.
+// Nur der Server mit diesem Datenbanknamen holt sich die Daten, und nur einmal.
+const TABLES = ['users', 'vocab', 'progress', 'reviews', 'settings']
+const readHomeFile = (name) => {
+  try {
+    return fs.readFileSync(path.join(os.homedir(), name), 'utf8').trim()
+  } catch {
+    return ''
+  }
+}
+const migrationToken = () => {
+  const t = readHomeFile('.italo-migration-token')
+  return t.length >= 32 ? t : ''
+}
+
+async function importFromOldServer() {
+  const [target, from] = readHomeFile('.italo-migration').split(/\s+/)
+  if (!target || !from || target !== process.env.DB_NAME) return
+  const [[done]] = await db.query("SELECT v FROM settings WHERE k = 'migrated_from'")
+  if (done) return
+  const token = migrationToken()
+  if (!token) return console.error('Umzug: kein Token gefunden')
+  const res = await fetch(`${from}/api/migrate/export`, { headers: { 'X-Migration-Token': token } })
+  if (!res.ok) return console.error('Umzug: alter Server antwortet mit', res.status)
+  const data = await res.json()
+  for (const table of TABLES) {
+    const rows = data[table] ?? []
+    await db.query(`DELETE FROM ${table}`)
+    if (!rows.length) continue
+    const cols = Object.keys(rows[0])
+    for (let i = 0; i < rows.length; i += 500) {
+      const chunk = rows.slice(i, i + 500).map((r) => cols.map((c) => r[c]))
+      await db.query(`INSERT INTO ${table} (${cols.join(', ')}) VALUES ?`, [chunk])
+    }
+  }
+  await db.query("INSERT INTO settings (k, v) VALUES ('migrated_from', ?)", [`${from} ${Date.now()}`])
+  console.log('Umzug fertig:', TABLES.map((t) => `${t}=${(data[t] ?? []).length}`).join(', '))
 }
 
 const clean = (s) => String(s ?? '').trim().slice(0, 255)
@@ -184,6 +231,22 @@ pinApi.post('/check', async (req, res) => {
 })
 
 app.use('/api/pin', pinApi)
+
+// Gibt alle Daten für den Umzug heraus, nur mit dem Token aus ~/.italo-migration-token
+app.get('/api/migrate/export', async (req, res) => {
+  const token = migrationToken()
+  const given = String(req.get('X-Migration-Token') ?? '')
+  if (!token || given.length !== token.length || !timingSafeEqual(Buffer.from(given), Buffer.from(token))) {
+    return res.status(404).json({ error: 'Nicht gefunden' })
+  }
+  const out = {}
+  for (const table of TABLES) {
+    const [rows] = await db.query(`SELECT * FROM ${table}`)
+    out[table] = rows
+  }
+  console.log('Umzug: Daten wurden exportiert')
+  res.json(out)
+})
 
 const api = express.Router()
 
