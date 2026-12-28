@@ -25,6 +25,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:wp
+      - name: Prüfen, ob der Server erreichbar ist (sonst nicht veröffentlichen)
+        run: |
+          curl -fsS https://italo.nidodeigufi.com/api/pin/status
+          curl -fsS -o /dev/null -w "CORS %{http_code}\n" -X OPTIONS https://italo.nidodeigufi.com/api/data \
+            -H "Origin: https://nidodeigufi.com" -H "Access-Control-Request-Headers: x-app-pin" \
+            -D - | grep -i "access-control-allow-origin: https://nidodeigufi.com"
       - name: Ergebnis in den Branch wp-italiano legen
         run: |
           cd dist-wp
