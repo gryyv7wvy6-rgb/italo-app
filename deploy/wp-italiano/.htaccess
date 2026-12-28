@@ -1,0 +1,12 @@
+# Italo-App unter nidodeigufi.com/italiano
+# Die App-Seite und der Service Worker dürfen nicht zwischengespeichert werden,
+# sonst bleiben Handys auf einer alten Version hängen.
+<IfModule LiteSpeed>
+  CacheLookup off
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "(index\.html|sw\.js|registerSW\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
+DirectoryIndex index.html
