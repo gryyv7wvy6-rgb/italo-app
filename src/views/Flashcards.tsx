@@ -3,7 +3,7 @@ import type { Vocab } from '../lib/vocab'
 import type { Stats } from '../lib/api'
 import { genderOf } from '../lib/gender'
 import { PERSONS, verbFor } from '../lib/verbs'
-import { resultFor, type Direction, type Mode, type Progress } from '../lib/users'
+import { resultFor, weakness, type Direction, type Mode, type Progress } from '../lib/users'
 
 type Props = {
   vocab: Vocab[]
@@ -24,10 +24,25 @@ function shuffle<T>(a: T[]): T[] {
   return b
 }
 
+// Zufällige Reihenfolge, bei der Karten mit hohem Gewicht eher vorne landen
+// (gewichtetes Ziehen ohne Zurücklegen nach Efraimidis/Spirakis)
+function weightedShuffle(ids: string[], weight: (id: string) => number): string[] {
+  return ids
+    .map((id) => ({ id, key: Math.pow(Math.random(), 1 / Math.max(weight(id), 0.01)) }))
+    .sort((a, b) => b.key - a.key)
+    .map((x) => x.id)
+}
+
 export function Flashcards({ vocab, progress, counts, direction, mode, onModeChange, onResult }: Props) {
-  const wrongIds = vocab.filter((v) => resultFor(progress, direction, v.id)?.last === 'wrong').map((v) => v.id)
-  // Die Reihenfolge wird beim Start einer Runde einmal zufällig festgelegt
-  const [queue, setQueue] = useState(() => shuffle(mode === 'wrong' ? wrongIds : vocab.map((v) => v.id)))
+  // Jede Vokabel, die mindestens einmal nicht gewusst wurde, bleibt in dieser Liste
+  const wrongIds = vocab.filter((v) => (resultFor(progress, direction, v.id)?.wrong ?? 0) > 0).map((v) => v.id)
+  // Die Reihenfolge wird beim Start einer Runde einmal zufällig festgelegt.
+  // Bei „Nicht gewusste“ kommen die schlechtesten Vokabeln eher zuerst.
+  const [queue, setQueue] = useState(() =>
+    mode === 'wrong'
+      ? weightedShuffle(wrongIds, (id) => weakness(resultFor(progress, direction, id)))
+      : shuffle(vocab.map((v) => v.id)),
+  )
   const [flipped, setFlipped] = useState(false)
   const [stats, setStats] = useState({ right: 0, wrong: 0 })
   const current = useMemo(() => vocab.find((v) => v.id === queue[0]), [vocab, queue])
@@ -38,6 +53,7 @@ export function Flashcards({ vocab, progress, counts, direction, mode, onModeCha
   const front = current && (direction === 'it-de' ? italian : current.german)
   const back = current && (direction === 'it-de' ? current.german : italian)
   const verb = current && verbFor(current.italian, current.german)
+  const misses = current ? (resultFor(progress, direction, current.id)?.wrong ?? 0) : 0
 
   function answer(known: boolean) {
     onResult(current!.id, known)
@@ -93,6 +109,7 @@ export function Flashcards({ vocab, progress, counts, direction, mode, onModeCha
             Noch {queue.length} Karten · ✅ {stats.right} · ❌ {stats.wrong}
           </p>
           <button className="card" onClick={() => setFlipped(!flipped)}>
+            {misses > 0 && <span className="misses">❌ {misses}× nicht gewusst</span>}
             <span className="big">{front}</span>
             {flipped ? <span className="answer">{back}</span> : <span className="hint">Tippen zum Umdrehen</span>}
           </button>

@@ -39,3 +39,10 @@ export function record(p: Progress, dir: Direction, vocabId: string, known: bool
     },
   }
 }
+
+// Wie „schlecht“ eine Vokabel sitzt: viele Fehler und wenige Treffer ergeben ein hohes Gewicht.
+// Wurde sie zuletzt nicht gewusst, zählt das doppelt.
+export function weakness(r: Result | undefined): number {
+  if (!r || r.wrong === 0) return 0
+  return (r.wrong / (r.right + 1)) * (r.last === 'wrong' ? 2 : 1)
+}
