@@ -30,5 +30,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "overrides": {
+    "glob": "^15.0.14"
   }
 }
