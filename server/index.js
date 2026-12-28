@@ -96,12 +96,17 @@ async function backfillReviews() {
 // ~/.italo-migration: „<Datenbankname des neuen Servers> <Adresse des alten Servers>“.
 // Nur der Server mit diesem Datenbanknamen holt sich die Daten, und nur einmal.
 const TABLES = ['users', 'vocab', 'progress', 'reviews', 'settings']
+// Home-Ordner des Kontos: $HOME kann im Hosting anders gesetzt sein, daher mehrere Orte prüfen
+const homeDirs = [...new Set([os.homedir(), os.userInfo().homedir, `/home/${os.userInfo().username}`])]
 const readHomeFile = (name) => {
-  try {
-    return fs.readFileSync(path.join(os.homedir(), name), 'utf8').trim()
-  } catch {
-    return ''
+  for (const dir of homeDirs) {
+    try {
+      return fs.readFileSync(path.join(dir, name), 'utf8').trim()
+    } catch {
+      // nächsten Ort probieren
+    }
   }
+  return ''
 }
 const migrationToken = () => {
   const t = readHomeFile('.italo-migration-token')
@@ -110,7 +115,8 @@ const migrationToken = () => {
 
 async function importFromOldServer() {
   const [target, from] = readHomeFile('.italo-migration').split(/\s+/)
-  if (!target || !from || target !== process.env.DB_NAME) return
+  if (!target || !from) return
+  if (target !== process.env.DB_NAME) return console.log('Umzug: nicht für diese Datenbank')
   const [[done]] = await db.query("SELECT v FROM settings WHERE k = 'migrated_from'")
   if (done) return
   const token = migrationToken()
